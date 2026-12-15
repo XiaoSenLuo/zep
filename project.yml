@@ -1,0 +1,58 @@
+---
+
+:project:
+  :which_ceedling: gem
+  :use_mocks: FALSE
+  :use_exceptions: FALSE
+  :test_file_prefix: test_
+  :build_root: build/ceedling
+
+:paths:
+  :test:
+    - tests/**
+  :source:
+    - lib
+    - lib/crc
+    - lib/os
+    - lib/smf
+    - lib/utils
+    - lib/uuid
+  :include:
+    - include
+  :support:
+    # Library sources are linked into every test binary: header names
+    # (sys/crc.h ...) do not match implementation file names (crc16_sw.c),
+    # so Ceedling's include-based auto-discovery cannot resolve them.
+    - tests/support
+    - lib
+    - lib/crc
+    - lib/os
+    - lib/smf
+    - lib/utils
+    - lib/uuid
+
+:defines:
+  :test:
+    - ZEP_UNIT_TEST
+
+# Default (weak) hook implementations are replaced by tests/support stubs;
+# on Windows PE weak definitions would collide with the strong test stubs.
+:files:
+  :support:
+    - -:lib/assert.c
+    - -:lib/utils/rand_stub.c
+    - -:lib/os/mpsc_lock.c
+
+:flags:
+  :test:
+    :compile:
+      '*':
+        - -std=gnu11
+  :source:
+    :compile:
+      - -std=gnu11
+
+:plugins:
+  :enabled: []
+
+...
