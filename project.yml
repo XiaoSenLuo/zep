@@ -30,18 +30,47 @@
     - lib/smf
     - lib/utils
     - lib/uuid
+    - lib/cbprintf
+    - lib/heap
+    - lib/posix
 
 :defines:
   :test:
     - ZEP_UNIT_TEST
 
-# Default (weak) hook implementations are replaced by tests/support stubs;
-# on Windows PE weak definitions would collide with the strong test stubs.
+# Weak-hook default implementations that tests override live in separate
+# translation units (PE cannot resolve cross-object weak definitions), and
+# logging/shell sources depend on Zephyr-style linker sections that do not
+# exist on the host - those subsystems are validated by tests-qemu instead.
 :files:
   :support:
     - -:lib/assert.c
     - -:lib/utils/rand_stub.c
     - -:lib/os/mpsc_lock.c
+    - -:lib/logging/log_core.c
+    - -:lib/logging/log_msg.c
+    - -:lib/logging/log_mgmt.c
+    - -:lib/logging/log_cache.c
+    - -:lib/logging/log_output.c
+    - -:lib/logging/log_output_dict.c
+    - -:lib/logging/log_output_custom.c
+    - -:lib/logging/log_minimal.c
+    - -:lib/logging/log_cmds.c
+    - -:lib/logging/log_multidomain_link.c
+    - -:lib/logging/log_link_ipc_service.c
+    - -:lib/logging/log_output_syst.c
+    - -:lib/logging/frontends/log_frontend_stmesp.c
+    - -:lib/logging/frontends/log_frontend_stmesp_demux.c
+    - -:lib/logging/frontends/log_frontend_dict_uart.c
+    - -:lib/shell/shell.c
+    - -:lib/shell/shell_ops.c
+    - -:lib/shell/shell_utils.c
+    - -:lib/shell/shell_fprintf.c
+    - -:lib/shell/shell_help.c
+    - -:lib/shell/shell_cmds.c
+    - -:lib/shell/shell_history.c
+    - -:lib/shell/shell_wildcard.c
+    - -:lib/shell/shell_log_backend.c
 
 :flags:
   :test:

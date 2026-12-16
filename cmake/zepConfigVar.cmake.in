@@ -1,0 +1,10 @@
+# Paths to the installed zep linker fragments (relative to this file).
+# Usage from the application linker script:
+#   .text : { ... INCLUDE zep_iterable_rom.ld } > FLASH
+#   .data : { ... INCLUDE zep_iterable_ram.ld } > RAM AT > FLASH
+# and add -L@ZEP_LINKER_DIR_INSTALL_RELPATH@ to the link (ld resolves
+# INCLUDE through the current directory and -L paths).
+
+set(zep_LINKER_DIR "${CMAKE_CURRENT_LIST_DIR}/@ZEP_LINKER_DIR_INSTALL_RELPATH@")
+set(zep_LINKER_ROM "${zep_LINKER_DIR}/zep_iterable_rom.ld")
+set(zep_LINKER_RAM "${zep_LINKER_DIR}/zep_iterable_ram.ld")

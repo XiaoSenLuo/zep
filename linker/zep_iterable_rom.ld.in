@@ -1,0 +1,42 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * ROM iterable sections required by the zep logging/shell port.
+ * Content extracted from Zephyr include/zephyr/linker/common-rom/
+ * common-rom-logging.ld and common-rom-misc.ld (logging + shell parts).
+ *
+ * PREPROCESSED SOURCE - do not include this file directly into a linker
+ * script. The zep build runs it through the C preprocessor (gcc -E -P)
+ * and places the plain-ld result at:
+ *
+ *     <build>/linker/zep_iterable_rom.ld
+ *
+ * Use it from your own linker script with GNU ld's INCLUDE directive
+ * inside any read-only output section (.text / .rodata):
+ *
+ *     .text : {
+ *         ...
+ *         INCLUDE zep_iterable_rom.ld
+ *     } > FLASH
+ *
+ * (ld searches the current directory and any -L path for INCLUDE files,
+ * pass -L<build>/linker to the link.)
+ */
+
+#include <zep/linker/iterable_sections.h>
+
+/* ---- logging (common-rom-logging.ld) ---- */
+
+Z_LINK_ITERABLE(log_strings)
+Z_LINK_ITERABLE(log_stmesp_ptr)
+Z_LINK_ITERABLE(log_stmesp_str)
+Z_LINK_ITERABLE(log_const)
+Z_LINK_ITERABLE(log_backend)
+Z_LINK_ITERABLE(log_link)
+
+/* ---- shell (common-rom-misc.ld) ---- */
+
+Z_LINK_ITERABLE(shell)
+Z_LINK_ITERABLE(shell_root_cmds)
+Z_LINK_ITERABLE(shell_subcmds)
+Z_LINK_ITERABLE(shell_dynamic_subcmds)

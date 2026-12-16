@@ -19,6 +19,14 @@
 #error "zep requires a GCC-compatible toolchain (gcc or clang)"
 #endif
 
+/* Static configuration defaults for the ported subsystems. */
+#include <zep/zep_config.h>
+
+/* Zephyr syscall/export machinery is not available without the OS. */
+#define __syscall
+#define EXPORT_SYMBOL(x)
+#define ALIAS_OF(x)
+
 /**
  * @def HAS_BUILTIN(x)
  * @brief Check if the compiler supports the built-in function \a x.
@@ -31,6 +39,44 @@
 
 #define Z_STRINGIFY(x) #x
 #define STRINGIFY(s) Z_STRINGIFY(s)
+
+#define _DO_CONCAT(x, y) x ## y
+#define _CONCAT(x, y) _DO_CONCAT(x, y)
+
+/* Iterable-section placement (upstream gcc.h / common.h: section names
+ * start with a leading dot, matching the SORT_BY_NAME(._<sec>.static.*)
+ * patterns in the generated linker fragments). */
+#define ___in_section(a, b, c) \
+	__attribute__((section("." STRINGIFY(a) "." STRINGIFY(b) "." STRINGIFY(c))))
+#define __in_section(a, b, c) ___in_section(a, b, c)
+#define ___in_section_unique(a, b) \
+	__attribute__((section("." STRINGIFY(a) "." STRINGIFY(b))))
+#define __in_section_unique(seg) ___in_section_unique(seg, __COUNTER__)
+#define __in_section_unique_named(seg, name) ___in_section_unique(seg, name)
+#define Z_DECL_ALIGN(type) __aligned(__alignof(type)) type
+
+#define Z_IS_POW2(n) (((n) & ((n) - 1)) == 0)
+
+/* Power of two ceiling for some nonzero value (upstream gcc.h). */
+#define Z_POW2_CEIL(x) \
+	((x) <= 2UL ? (x) : (1UL << (8 * sizeof(long) - __builtin_clzl((x) - 1))))
+
+#define compiler_barrier() do { \
+	__asm__ __volatile__ ("" ::: "memory"); \
+} while (false)
+
+#ifndef __noasan
+#define __noasan
+#endif
+
+/* Warning control macros (no-ops on GCC). */
+#define TOOLCHAIN_WARNING_USED_BUT_MARKED_UNUSED
+#define TOOLCHAIN_DISABLE_CLANG_WARNING(warning)
+#define TOOLCHAIN_ENABLE_CLANG_WARNING(warning)
+
+#ifndef CONFIG_CBPRINTF_PACKAGE_LOG_LEVEL
+#define CONFIG_CBPRINTF_PACKAGE_LOG_LEVEL 3
+#endif
 
 /**
  * @def BUILD_ASSERT(EXPR, ...)

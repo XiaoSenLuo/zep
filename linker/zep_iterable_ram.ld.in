@@ -1,0 +1,33 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * RAM iterable sections required by the zep logging port.
+ * Content extracted from Zephyr include/zephyr/linker/common-ram.ld
+ * (logging part). These sections hold data mutated at runtime (dynamic
+ * filters, message buffers) and must land in writable memory.
+ *
+ * PREPROCESSED SOURCE - do not include this file directly into a linker
+ * script. The zep build runs it through the C preprocessor (gcc -E -P)
+ * and places the plain-ld result at:
+ *
+ *     <build>/linker/zep_iterable_ram.ld
+ *
+ * Use it from your own linker script with GNU ld's INCLUDE directive
+ * inside a writable output section (.data):
+ *
+ *     .data : {
+ *         ...
+ *         INCLUDE zep_iterable_ram.ld
+ *     } > RAM AT > FLASH
+ *
+ * (ld searches the current directory and any -L path for INCLUDE files,
+ * pass -L<build>/linker to the link.)
+ */
+
+#include <zep/linker/iterable_sections.h>
+
+/* ---- logging runtime state (common-ram.ld) ---- */
+
+Z_LINK_ITERABLE_GC_ALLOWED(log_mpsc_pbuf)
+Z_LINK_ITERABLE(log_msg_ptr)
+Z_LINK_ITERABLE(log_dynamic)
