@@ -6,6 +6,9 @@
 
 #include <zep/smf.h>
 
+#include <zep/logging/log.h>
+LOG_MODULE_REGISTER(smf);
+
 /**
  * @brief Private structure (to this file) used to track state machine context.
  *        The structure is not used directly, but instead to cast the "internal"
@@ -18,6 +21,7 @@ struct internal_ctx {
 	bool handled: 1;
 };
 
+#ifdef CONFIG_SMF_INSTRUMENTATION
 static inline void invoke_action_hook(struct smf_ctx *ctx, const struct smf_state *state,
 				      enum smf_action_type type)
 {
@@ -47,6 +51,23 @@ static inline void invoke_error_hook(struct smf_ctx *ctx, int code)
 
 #define INVOKE_ERROR_HOOK(ctx, code) invoke_error_hook(ctx, code)
 
+#else /* CONFIG_SMF_INSTRUMENTATION */
+
+#define INVOKE_ACTION_HOOK(ctx, state, type)                                                       \
+	do {                                                                                       \
+	} while (false)
+
+#define INVOKE_TRANSITION_HOOK(ctx, source, dest)                                                  \
+	do {                                                                                       \
+	} while (false)
+
+#define INVOKE_ERROR_HOOK(ctx, code)                                                               \
+	do {                                                                                       \
+	} while (false)
+
+#endif /* CONFIG_SMF_INSTRUMENTATION */
+
+#ifdef CONFIG_SMF_ANCESTOR_SUPPORT
 static bool is_descendant_of(const struct smf_state *test_state,
 			     const struct smf_state *target_state)
 {
@@ -240,6 +261,7 @@ static bool smf_execute_all_exit_actions(struct smf_ctx *const ctx, const struct
 
 	return false;
 }
+#endif /* CONFIG_SMF_ANCESTOR_SUPPORT */
 
 /**
  * @brief Reset the internal state of the state machine back to default values.
@@ -259,6 +281,7 @@ static void smf_clear_internal_state(struct smf_ctx *const ctx)
 
 void smf_set_initial(struct smf_ctx *const ctx, const struct smf_state *init_state)
 {
+#ifdef CONFIG_SMF_INITIAL_TRANSITION
 	/*
 	 * The final target will be the deepest leaf state that
 	 * the target contains. Set that as the real target.
@@ -266,14 +289,18 @@ void smf_set_initial(struct smf_ctx *const ctx, const struct smf_state *init_sta
 	while (init_state->initial != NULL) {
 		init_state = init_state->initial;
 	}
+#endif
 
 	smf_clear_internal_state(ctx);
 	ctx->current = init_state;
 	ctx->previous = NULL;
 	ctx->terminate_val = 0;
 
+#ifdef CONFIG_SMF_INSTRUMENTATION
 	ctx->hooks = NULL;
+#endif /* CONFIG_SMF_INSTRUMENTATION */
 
+#ifdef CONFIG_SMF_ANCESTOR_SUPPORT
 	struct internal_ctx *const internal = (void *)&ctx->internal;
 
 	ctx->executing = init_state;
@@ -298,6 +325,13 @@ void smf_set_initial(struct smf_ctx *const ctx, const struct smf_state *init_sta
 		/* No need to continue if terminate was set */
 		return;
 	}
+#else
+	/* execute entry action if it exists */
+	if (init_state->entry) {
+		INVOKE_ACTION_HOOK(ctx, init_state, SMF_ACTION_ENTRY);
+		init_state->entry(ctx);
+	}
+#endif
 }
 
 void smf_set_state(struct smf_ctx *const ctx, const struct smf_state *new_state)
@@ -305,6 +339,7 @@ void smf_set_state(struct smf_ctx *const ctx, const struct smf_state *new_state)
 	struct internal_ctx *const internal = (void *)&ctx->internal;
 
 	if (new_state == NULL) {
+		LOG_ERR("new_state cannot be NULL");
 		INVOKE_ERROR_HOOK(ctx, SMF_ERR_NULL_TRANSITION);
 		return;
 	}
@@ -315,10 +350,12 @@ void smf_set_state(struct smf_ctx *const ctx, const struct smf_state *new_state)
 	 * intended state to transition into.
 	 */
 	if (internal->is_exit) {
+		LOG_ERR("Calling %s from exit action", __func__);
 		INVOKE_ERROR_HOOK(ctx, SMF_ERR_TRANSITION_IN_EXIT);
 		return;
 	}
 
+#ifdef CONFIG_SMF_ANCESTOR_SUPPORT
 	const struct smf_state *topmost;
 
 	if (ctx->executing != new_state && ctx->executing->parent == new_state->parent) {
@@ -367,7 +404,7 @@ void smf_set_state(struct smf_ctx *const ctx, const struct smf_state *new_state)
 			return;
 		}
 	}
-
+#ifdef CONFIG_SMF_INITIAL_TRANSITION
 	/*
 	 * The final target will be the deepest leaf state that
 	 * the target contains. Set that as the real target.
@@ -375,6 +412,7 @@ void smf_set_state(struct smf_ctx *const ctx, const struct smf_state *new_state)
 	while (new_state->initial != NULL) {
 		new_state = new_state->initial;
 	}
+#endif
 
 	/* update the state variables */
 	ctx->previous = ctx->current;
@@ -388,6 +426,33 @@ void smf_set_state(struct smf_ctx *const ctx, const struct smf_state *new_state)
 		/* No need to continue if terminate was set in the entry action */
 		return;
 	}
+#else
+	/* Flat state machines have a very simple transition: */
+	if (ctx->current->exit) {
+		internal->is_exit = true;
+		INVOKE_ACTION_HOOK(ctx, ctx->current, SMF_ACTION_EXIT);
+		ctx->current->exit(ctx);
+		/* No need to continue if terminate was set in the exit action */
+		if (internal->terminate) {
+			return;
+		}
+		internal->is_exit = false;
+	}
+	/* update the state variables */
+	ctx->previous = ctx->current;
+	ctx->current = new_state;
+
+	INVOKE_TRANSITION_HOOK(ctx, ctx->previous, ctx->current);
+
+	if (ctx->current->entry) {
+		INVOKE_ACTION_HOOK(ctx, ctx->current, SMF_ACTION_ENTRY);
+		ctx->current->entry(ctx);
+		/* No need to continue if terminate was set in the entry action */
+		if (internal->terminate) {
+			return;
+		}
+	}
+#endif
 }
 
 void smf_set_terminate(struct smf_ctx *const ctx, int32_t val)
@@ -412,6 +477,7 @@ int32_t smf_run_state(struct smf_ctx *const ctx)
 	 */
 	smf_clear_internal_state(ctx);
 
+#ifdef CONFIG_SMF_ANCESTOR_SUPPORT
 	ctx->executing = ctx->current;
 	if (ctx->current->run) {
 		INVOKE_ACTION_HOOK(ctx, ctx->current, SMF_ACTION_RUN);
@@ -425,11 +491,18 @@ int32_t smf_run_state(struct smf_ctx *const ctx)
 	if (smf_execute_ancestor_run_actions(ctx)) {
 		return ctx->terminate_val;
 	}
-
+#else
+	if (ctx->current->run) {
+		INVOKE_ACTION_HOOK(ctx, ctx->current, SMF_ACTION_RUN);
+		ctx->current->run(ctx);
+	}
+#endif
 	return 0;
 }
 
+#ifdef CONFIG_SMF_INSTRUMENTATION
 void smf_set_hooks(struct smf_ctx *const ctx, const struct smf_hooks *hooks)
 {
 	ctx->hooks = hooks;
 }
+#endif /* CONFIG_SMF_INSTRUMENTATION */

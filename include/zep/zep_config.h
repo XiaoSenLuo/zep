@@ -57,6 +57,23 @@
 #endif
 
 /* ------------------------------------------------------------------ */
+/* smf                                                             */
+/* ------------------------------------------------------------------ */
+
+#ifndef CONFIG_SMF_ANCESTOR_SUPPORT
+#define CONFIG_SMF_ANCESTOR_SUPPORT 1
+#endif
+
+#ifndef CONFIG_SMF_INITIAL_TRANSITION
+#define CONFIG_SMF_INITIAL_TRANSITION 1
+#endif
+
+#ifndef CONFIG_SMF_INSTRUMENTATION
+#define CONFIG_SMF_INSTRUMENTATION 1
+#endif
+
+
+/* ------------------------------------------------------------------ */
 /* Logging                                                             */
 /* ------------------------------------------------------------------ */
 

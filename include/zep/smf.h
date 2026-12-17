@@ -10,11 +10,10 @@
  * @brief State Machine Framework header file
  */
 
-#ifndef ZEP_INCLUDE_SMF_H_
-#define ZEP_INCLUDE_SMF_H_
+#ifndef ZEPHYR_INCLUDE_SMF_H_
+#define ZEPHYR_INCLUDE_SMF_H_
 
-#include <stdint.h>
-#include <zep/sys/util.h>
+#include "zep/sys/util.h"
 
 /**
  * @brief State Machine Framework API
@@ -39,8 +38,8 @@
 	.entry   = _entry,                                                 \
 	.run     = _run,                                                   \
 	.exit    = _exit,                                                  \
-	.parent  = _parent,                                                \
-	.initial = _initial,                                               \
+	IF_ENABLED(CONFIG_SMF_ANCESTOR_SUPPORT, (.parent = _parent,))      \
+	IF_ENABLED(CONFIG_SMF_INITIAL_TRANSITION, (.initial = _initial,))  \
 }
 /* clang-format on */
 
@@ -55,6 +54,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+#include <zep/kernel.h>
 
 /**
  * @brief enum for the return value of a state_execution function
@@ -78,6 +79,7 @@ enum smf_action_type {
 #define SMF_ERR_NULL_TRANSITION    1 /**< new_state is NULL in smf_set_state */
 #define SMF_ERR_TRANSITION_IN_EXIT 2 /**< smf_set_state called in exit action */
 
+#if defined(CONFIG_SMF_INSTRUMENTATION) || defined(__DOXYGEN__)
 /* Forward declarations for hook typedefs */
 struct smf_ctx;
 struct smf_state;
@@ -121,6 +123,7 @@ struct smf_hooks {
 	smf_action_hook on_action;         /**< Hook called on entry/run/exit actions */
 	smf_error_hook on_error;           /**< Hook called on error */
 };
+#endif /* CONFIG_SMF_INSTRUMENTATION */
 
 /**
  * @brief Function pointer that implements a entry and exit actions
@@ -135,6 +138,7 @@ typedef void (*state_method)(void *obj);
  *
  * @param obj pointer user defined object
  * @return If the event should be propagated to parent states or not
+ *         (Ignored when CONFIG_SMF_ANCESTOR_SUPPORT not defined)
  */
 typedef enum smf_state_result (*state_execution)(void *obj);
 
@@ -151,7 +155,7 @@ struct smf_state {
 
 	/** Optional method that will be run when this state exists */
 	const state_method exit;
-
+#ifdef CONFIG_SMF_ANCESTOR_SUPPORT
 	/**
 	 * Optional parent state that contains common entry/run/exit
 	 *	implementation among various child states.
@@ -164,10 +168,13 @@ struct smf_state {
 	 */
 	const struct smf_state *parent;
 
+#ifdef CONFIG_SMF_INITIAL_TRANSITION
 	/**
 	 * Optional initial transition state. NULL for leaf states.
 	 */
 	const struct smf_state *initial;
+#endif /* CONFIG_SMF_INITIAL_TRANSITION */
+#endif /* CONFIG_SMF_ANCESTOR_SUPPORT */
 };
 
 /** Defines the current context of the state machine. */
@@ -177,8 +184,10 @@ struct smf_ctx {
 	/** Previous state the state machine executed */
 	const struct smf_state *previous;
 
+#ifdef CONFIG_SMF_ANCESTOR_SUPPORT
 	/** Currently executing state (which may be a parent) */
 	const struct smf_state *executing;
+#endif /* CONFIG_SMF_ANCESTOR_SUPPORT */
 	/**
 	 * This value is set by the set_terminate function and
 	 * should terminate the state machine when its set to a
@@ -192,8 +201,10 @@ struct smf_ctx {
 	 */
 	uint32_t internal;
 
+#ifdef CONFIG_SMF_INSTRUMENTATION
 	/** Optional instrumentation hooks for testing and debugging */
 	const struct smf_hooks *hooks;
+#endif /* CONFIG_SMF_INSTRUMENTATION */
 };
 
 /**
@@ -223,6 +234,7 @@ void smf_set_state(struct smf_ctx *ctx, const struct smf_state *new_state);
  */
 void smf_set_terminate(struct smf_ctx *ctx, int32_t val);
 
+#ifdef CONFIG_SMF_INSTRUMENTATION
 /**
  * @brief Set instrumentation hooks on a state machine context.
  *
@@ -236,6 +248,7 @@ void smf_set_terminate(struct smf_ctx *ctx, int32_t val);
  *              The pointed-to struct must outlive the state machine.
  */
 void smf_set_hooks(struct smf_ctx *ctx, const struct smf_hooks *hooks);
+#endif /* CONFIG_SMF_INSTRUMENTATION */
 
 /**
  * @brief Runs one iteration of a state machine (including any parent states)
@@ -271,7 +284,11 @@ static inline const struct smf_state *smf_get_current_leaf_state(const struct sm
 static inline const struct smf_state *
 smf_get_current_executing_state(const struct smf_ctx *const ctx)
 {
+#ifdef CONFIG_SMF_ANCESTOR_SUPPORT
 	return ctx->executing;
+#else
+	return ctx->current;
+#endif /* CONFIG_SMF_ANCESTOR_SUPPORT */
 }
 
 #ifdef __cplusplus
@@ -282,4 +299,4 @@ smf_get_current_executing_state(const struct smf_ctx *const ctx)
  * @}
  */
 
-#endif /* ZEP_INCLUDE_SMF_H_ */
+#endif /* ZEPHYR_INCLUDE_SMF_H_ */
